@@ -237,8 +237,7 @@ dependencies = [
 [[package]]
 name = "corepc-types"
 version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "62d331cb4009f3cb5032e12f8bcd46c7ee6fd903b7106440d0ed7a1915be7804"
+source = "git+https://git.rust-bitcoin.org/AdityaKaushal17/corepc.git?rev=268d6fe7a484a31b7383c88bf1554913c40ecf45#268d6fe7a484a31b7383c88bf1554913c40ecf45"
 dependencies = [
  "bitcoin",
  "serde",
