@@ -21,7 +21,7 @@ use serde_json::Value;
 use tracing::*;
 
 use crate::{
-    client::Client,
+    client::{wallet_create_funded_psbt_params, Client},
     error::ClientError,
     to_value,
     traits::{Broadcaster, Reader, Signer, Wallet},
@@ -300,17 +300,36 @@ impl Wallet for Client {
         options: Option<WalletCreateFundedPsbtOptions>,
         bip32_derivs: Option<bool>,
     ) -> ClientResult<model::WalletCreateFundedPsbt> {
+        self.wallet_create_funded_psbt_with_psbt_version(
+            inputs,
+            outputs,
+            locktime,
+            options,
+            bip32_derivs,
+            None,
+        )
+        .await
+    }
+
+    async fn wallet_create_funded_psbt_with_psbt_version(
+        &self,
+        inputs: &[CreateRawTransactionInput],
+        outputs: &[CreateRawTransactionOutput],
+        locktime: Option<u32>,
+        options: Option<WalletCreateFundedPsbtOptions>,
+        bip32_derivs: Option<bool>,
+        psbt_version: Option<u32>,
+    ) -> ClientResult<model::WalletCreateFundedPsbt> {
+        let params = wallet_create_funded_psbt_params(
+            inputs,
+            outputs,
+            locktime,
+            options,
+            bip32_derivs,
+            psbt_version,
+        )?;
         let resp = self
-            .call::<WalletCreateFundedPsbt>(
-                "walletcreatefundedpsbt",
-                &[
-                    to_value(inputs)?,
-                    to_value(outputs)?,
-                    to_value(locktime.unwrap_or(0))?,
-                    to_value(options.unwrap_or_default())?,
-                    to_value(bip32_derivs)?,
-                ],
-            )
+            .call::<WalletCreateFundedPsbt>("walletcreatefundedpsbt", &params)
             .await?;
         resp.into_model()
             .map_err(|e| ClientError::Parse(e.to_string()))

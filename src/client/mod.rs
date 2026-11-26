@@ -65,6 +65,35 @@ where
         .map_err(|e| ClientError::Param(format!("Error creating value: {e}")))
 }
 
+/// Builds the positional arguments for `walletcreatefundedpsbt`.
+///
+/// Bitcoin Core v32 added a seventh argument, `psbt_version`, and changed the
+/// default PSBT version it returns to 2. Older versions reject the extra
+/// argument, so it is only sent when `psbt_version` is `Some`. In that case
+/// the sixth argument, the transaction `version`, is sent as `null` so Core
+/// keeps its default.
+pub(crate) fn wallet_create_funded_psbt_params(
+    inputs: &[crate::types::CreateRawTransactionInput],
+    outputs: &[crate::types::CreateRawTransactionOutput],
+    locktime: Option<u32>,
+    options: Option<crate::types::WalletCreateFundedPsbtOptions>,
+    bip32_derivs: Option<bool>,
+    psbt_version: Option<u32>,
+) -> ClientResult<Vec<Value>> {
+    let mut params = vec![
+        to_value(inputs)?,
+        to_value(outputs)?,
+        to_value(locktime.unwrap_or(0))?,
+        to_value(options.unwrap_or_default())?,
+        to_value(bip32_derivs)?,
+    ];
+    if let Some(psbt_version) = psbt_version {
+        params.push(Value::Null);
+        params.push(to_value(psbt_version)?);
+    }
+    Ok(params)
+}
+
 /// The different authentication methods for the client.
 #[derive(Clone, Debug, Hash, Eq, PartialEq, Ord, PartialOrd)]
 pub enum Auth {
@@ -460,6 +489,42 @@ mod tests {
     use tracing_subscriber::util::SubscriberInitExt;
 
     use super::*;
+
+    fn psbt_test_outputs() -> Vec<crate::types::CreateRawTransactionOutput> {
+        vec![crate::types::CreateRawTransactionOutput::AddressAmount {
+            address: "bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080".to_string(),
+            amount: 1.0,
+        }]
+    }
+
+    #[test]
+    fn wallet_create_funded_psbt_params_without_psbt_version_sends_five_args() {
+        let params =
+            wallet_create_funded_psbt_params(&[], &psbt_test_outputs(), None, None, None, None)
+                .unwrap();
+        assert_eq!(params.len(), 5);
+        assert_eq!(params[2], json!(0));
+        assert_eq!(params[4], Value::Null);
+    }
+
+    #[test]
+    fn wallet_create_funded_psbt_params_with_psbt_version_appends_it_last() {
+        let params = wallet_create_funded_psbt_params(
+            &[],
+            &psbt_test_outputs(),
+            Some(7),
+            None,
+            Some(true),
+            Some(0),
+        )
+        .unwrap();
+        assert_eq!(params.len(), 7);
+        assert_eq!(params[2], json!(7));
+        assert_eq!(params[4], json!(true));
+        // The transaction version stays null so Core keeps its default.
+        assert_eq!(params[5], Value::Null);
+        assert_eq!(params[6], json!(0));
+    }
 
     #[derive(Clone, Default)]
     struct LogBuffer(Arc<Mutex<Vec<u8>>>);

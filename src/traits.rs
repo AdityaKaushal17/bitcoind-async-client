@@ -261,6 +261,24 @@ pub trait Wallet {
         bip32_derivs: Option<bool>,
     ) -> impl Future<Output = ClientResult<WalletCreateFundedPsbt>> + Send;
 
+    /// Like [`wallet_create_funded_psbt`](Self::wallet_create_funded_psbt), but
+    /// also passes Bitcoin Core's `psbt_version` argument.
+    ///
+    /// Bitcoin Core v32 returns a version 2 PSBT by default. Pass `Some(0)` to
+    /// get a version 0 PSBT, which `rust-bitcoin` can parse. Versions before
+    /// v32 do not accept this argument and return an RPC error if it is
+    /// `Some`. With `None`, this behaves exactly like
+    /// [`wallet_create_funded_psbt`](Self::wallet_create_funded_psbt).
+    fn wallet_create_funded_psbt_with_psbt_version(
+        &self,
+        inputs: &[CreateRawTransactionInput],
+        outputs: &[CreateRawTransactionOutput],
+        locktime: Option<u32>,
+        options: Option<WalletCreateFundedPsbtOptions>,
+        bip32_derivs: Option<bool>,
+        psbt_version: Option<u32>,
+    ) -> impl Future<Output = ClientResult<WalletCreateFundedPsbt>> + Send;
+
     /// Funds, signs, and optionally broadcasts a transaction via Bitcoin Core's `send` RPC.
     ///
     /// Unlike [`wallet_create_funded_psbt`](Self::wallet_create_funded_psbt), `send` lets Core
